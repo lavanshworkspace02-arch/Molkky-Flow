@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Mölkky Flow</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+	    <div class="app">
+	      <header class="hud" aria-label="Game HUD">
+	        <div class="hud__left">
+	          <div class="brand">
+	            <div class="brand__title">Mölkky Flow</div>
+	            <div class="brand__subtitle" id="modeSubtitle">Reach exactly 50. Over 50 → back to 25.</div>
+	          </div>
+	        </div>
+	        <div class="hud__right">
+	          <div class="stat">
+	            <div class="stat__label">Score</div>
+	            <div class="stat__value" id="scoreValue">0</div>
+	          </div>
+	          <div class="stat">
+	            <div class="stat__label">Last</div>
+	            <div class="stat__value" id="lastValue">—</div>
+	          </div>
+	          <div class="stat">
+	            <div class="stat__label">Level</div>
+	            <div class="stat__value" id="levelValue">—</div>
+	          </div>
+	          <div class="stat">
+	            <div class="stat__label">Throws</div>
+	            <div class="stat__value" id="throwsValue">—</div>
+	          </div>
+	          <button class="btn" id="menuBtn" type="button" title="Rules / Levels / Settings">Menu</button>
+	          <button class="btn" id="resetBtn" type="button" title="Reset the match">Reset</button>
+	        </div>
+	      </header>
+
+      <main class="stage">
+        <div id="canvasWrap" class="canvasWrap" aria-label="Game canvas region"></div>
+        <div class="hint" id="hintText">
+          Drag from the pin to aim. Release to throw. (Touch supported)
+        </div>
+        <div class="bootError" id="bootError" role="status" hidden>
+          <div class="bootError__title">Game didn’t start</div>
+          <div class="bootError__body" id="bootErrorBody"></div>
+          <div class="bootError__body bootError__muted">
+            Tip: ES modules won’t run from <code>file://</code>. Serve this folder with a local web server.
+          </div>
+        </div>
+	      </main>
+	    </div>
+
+	    <div class="modal" id="startModal" role="dialog" aria-modal="true" aria-labelledby="startTitle" hidden>
+	      <div class="modal__card modal__card--wide">
+	        <div class="modal__title" id="startTitle">Mölkky Flow</div>
+	        <div class="modal__body">
+	          <div class="rules">
+	            <div class="rules__h">Rules (Mölkky scoring)</div>
+	            <ul class="rules__list">
+	              <li>Goal: reach <strong>exactly 50</strong>.</li>
+	              <li>If <strong>exactly 1</strong> skittle “falls”: you score that skittle’s number (1–12).</li>
+	              <li>If <strong>2+</strong> skittles “fall”: you score the <strong>count</strong> of fallen skittles.</li>
+	              <li>If your total score goes <strong>over 50</strong>, it instantly resets to <strong>25</strong>.</li>
+	              <li>Skittles reset back to formation after each throw.</li>
+	            </ul>
+
+	            <div class="rules__h">How to play</div>
+	            <ul class="rules__list">
+	              <li>Grab near the blue pin, <strong>drag to aim</strong>, release to throw.</li>
+	              <li>Walls are in-bounds—bank shots are allowed.</li>
+	            </ul>
+
+	            <div class="rules__fine">
+	              Disclaimer: This is a stylized, top‑down physics simulation (not an exact real‑world Mölkky model).
+	              Outcomes may differ from physical play. Host as static files (GitHub Pages supported).
+	            </div>
+	          </div>
+	        </div>
+	        <div class="modal__actions modal__actions--split">
+	          <div class="seg">
+	            <button class="btn" id="freePlayBtn" type="button" title="Unlimited throws">Free Play</button>
+	            <button class="btn btn--primary" id="campaignBtn" type="button" title="10 levels">Start Campaign</button>
+	          </div>
+	          <button class="btn" id="closeStartBtn" type="button" title="Close">Close</button>
+	        </div>
+	      </div>
+	    </div>
+
+	    <div class="modal" id="winModal" role="dialog" aria-modal="true" aria-labelledby="winTitle" hidden>
+	      <div class="modal__card">
+	        <div class="modal__title" id="winTitle">Victory!</div>
+	        <div class="modal__body" id="winBody">You reached exactly <strong>50</strong>.</div>
+	        <div class="modal__actions">
+	          <button class="btn" id="winMenuBtn" type="button">Menu</button>
+	          <button class="btn btn--primary" id="primaryWinBtn" type="button">Play again</button>
+	        </div>
+	      </div>
+	    </div>
+
+	    <div class="modal" id="failModal" role="dialog" aria-modal="true" aria-labelledby="failTitle" hidden>
+	      <div class="modal__card">
+	        <div class="modal__title" id="failTitle">Level failed</div>
+	        <div class="modal__body" id="failBody">Try again.</div>
+	        <div class="modal__actions">
+	          <button class="btn" id="failMenuBtn" type="button">Menu</button>
+	          <button class="btn btn--primary" id="retryBtn" type="button">Retry</button>
+	        </div>
+	      </div>
+	    </div>
+
+	    <div class="modal" id="menuModal" role="dialog" aria-modal="true" aria-labelledby="menuTitle" hidden>
+	      <div class="modal__card modal__card--wide">
+	        <div class="modal__title" id="menuTitle">Menu</div>
+	        <div class="tabs" role="tablist" aria-label="Menu tabs">
+	          <button class="tab is-active" id="tabRules" type="button" role="tab" aria-selected="true">Rules</button>
+	          <button class="tab" id="tabLevels" type="button" role="tab" aria-selected="false">Levels</button>
+	          <button class="tab" id="tabSettings" type="button" role="tab" aria-selected="false">Settings</button>
+	        </div>
+	        <div class="tabPane is-active" id="paneRules" role="tabpanel" aria-labelledby="tabRules">
+	          <div class="rules">
+	            <div class="rules__h">Scoring</div>
+	            <ul class="rules__list">
+	              <li>1 skittle falls → score its number.</li>
+	              <li>2+ skittles fall → score the count.</li>
+	              <li>Total &gt; 50 → reset to 25.</li>
+	            </ul>
+	            <div class="rules__h">Campaign</div>
+	            <ul class="rules__list">
+	              <li>10 levels with extra constraints (throw limits / bank-shot requirement / precision).</li>
+	              <li>Each level ends when you hit exactly 50 or you fail the level’s constraint.</li>
+	            </ul>
+	          </div>
+	        </div>
+	        <div class="tabPane" id="paneLevels" role="tabpanel" aria-labelledby="tabLevels">
+	          <div class="levels">
+	            <div class="levels__row">
+	              <div class="levels__label">Select level</div>
+	              <select class="select" id="levelSelect" aria-label="Select a level"></select>
+	              <button class="btn btn--primary" id="startLevelBtn" type="button">Start level</button>
+	            </div>
+	            <div class="levels__detail" id="levelDetail"></div>
+	          </div>
+	        </div>
+	        <div class="tabPane" id="paneSettings" role="tabpanel" aria-labelledby="tabSettings">
+	          <div class="settings">
+	            <label class="toggleRow">
+	              <span>Hit particles</span>
+	              <input type="checkbox" id="particlesToggle" checked />
+	            </label>
+	            <label class="toggleRow">
+	              <span>Background music</span>
+	              <input type="checkbox" id="musicToggle" checked />
+	            </label>
+	            <label class="toggleRow">
+	              <span>Extra bouncy walls</span>
+	              <input type="checkbox" id="bouncyWallsToggle" />
+	            </label>
+	            <label class="sliderRow">
+	              <span>Throw power</span>
+	              <input type="range" id="powerSlider" min="0.7" max="1.35" step="0.01" value="1.0" />
+	            </label>
+	            <div class="rules__fine">
+	              Note: audio starts after your first click/touch (browser policy).
+	            </div>
+	          </div>
+	        </div>
+	        <div class="modal__actions">
+	          <button class="btn" id="closeMenuBtn" type="button">Close</button>
+	        </div>
+	      </div>
+	    </div>
+
+    <!-- CDN deps (no build step, no assets) -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/matter-js@0.19.0/build/matter.min.js"
+      crossorigin="anonymous"
+    ></script>
+    <script type="module" src="./main.js"></script>
+    <script>
+      (function () {
+        const box = document.getElementById('bootError');
+        const body = document.getElementById('bootErrorBody');
+        if (!box || !body) return;
+
+        const escapeHtml = (s) =>
+          String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+        const show = (msg) => {
+          body.innerHTML = msg;
+          box.hidden = false;
+        };
+
+        window.addEventListener('error', (e) => {
+          const details = e?.error?.stack || e?.message || String(e);
+          show(
+            `<div><strong>Runtime error:</strong></div><pre>${escapeHtml(details)}</pre>`
+          );
+        });
+
+        window.addEventListener('unhandledrejection', (e) => {
+          const details = e?.reason?.stack || e?.reason?.message || String(e?.reason || e);
+          show(
+            `<div><strong>Unhandled promise rejection:</strong></div><pre>${escapeHtml(details)}</pre>`
+          );
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+          setTimeout(() => {
+            // If main.js never ran (common when opening index.html via file://), show a helpful message.
+            if (!window.__MOLKKY_BOOT_STATUS__) {
+              show(
+                `This page is likely opened via <code>file://</code>, so <code>&lt;script type="module"&gt;</code> is blocked.<br/><br/>
+                 Run one of these in this folder, then open the shown <code>http://localhost</code> URL:<br/>
+                 <pre>python3 -m http.server 5173</pre>
+                 <pre>php -S localhost:5173</pre>`
+              );
+              return;
+            }
+
+            if (window.__MOLKKY_BOOT_STATUS__ !== 'running') {
+              show(
+                `Game loaded but didn’t reach “running” state (<code>${escapeHtml(window.__MOLKKY_BOOT_STATUS__)}</code>).<br/>
+                 Open DevTools Console for details.`
+              );
+            }
+          }, 900);
+        });
+      })();
+    </script>
+  </body>
+</html>
